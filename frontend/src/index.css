@@ -1,0 +1,21 @@
+:root {
+  --bg: #12161A;
+  --surface: #1B2126;
+  --border: #2A3238;
+  --accent: #E8622C;
+  --accent-hover: #F47941;
+  --text: #EDEFF1;
+  --text-muted: #8C97A1;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans', sans-serif;
+}
+
+.mono { font-family: 'IBM Plex Mono', monospace; }
