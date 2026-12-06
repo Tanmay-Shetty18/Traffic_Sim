@@ -170,3 +170,11 @@
   text-align: center;
   padding: 10px;
 }
+.place-search { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 1000; width: min(460px, calc(100% - 160px)); }
+.place-search form { display: flex; gap: 8px; background: #fff; padding: 8px; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+.place-search input { flex: 1; min-width: 0; border: 1px solid #cfd6df; border-radius: 8px; padding: 10px 12px; font: inherit; }
+.place-search button { border: 0; border-radius: 8px; padding: 10px 16px; background: var(--accent, #3F5169); color: #fff; font: inherit; cursor: pointer; }
+.place-search ul { list-style: none; margin: 8px 0 0; padding: 4px; background: #fff; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.18); max-height: 260px; overflow: auto; }
+.place-search li button { width: 100%; text-align: left; background: none; color: inherit; padding: 10px 12px; border-radius: 8px; }
+.place-search li button:hover { background: #eef1f5; }
+.place-search .hint { margin: 8px 0 0; padding: 8px 12px; background: #fff; border-radius: 8px; font-size: .9rem; }

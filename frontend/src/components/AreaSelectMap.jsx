@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css';
 import '@geoman-io/leaflet-geoman-free';
+import PlaceSearch from './PlaceSearch';
 
 function DrawControls({ onAreaSelected }) {
   const map = useMap();
@@ -49,6 +50,7 @@ export default function AreaSelectMap({ onAreaSelected }) {
           attribution='&copy; OpenStreetMap contributors'
         />
         <DrawControls onAreaSelected={onAreaSelected} />
+        <PlaceSearch />
       </MapContainer>
     </div>
   );
