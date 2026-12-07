@@ -3,6 +3,15 @@ import uuid
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from fastapi import (
+    BackgroundTasks,
+    FastAPI,
+    HTTPException,
+    Depends
+)
+
+from auth import get_current_user
+from models import User
 
 app = FastAPI(title="Traffic-Sim Backend")
 
@@ -41,20 +50,44 @@ class SimulateRequest(BaseModel):
 jobs = {}
 
 
+# @app.post("/simulate")
+# def start_simulation(request: SimulateRequest):
+#     job_id = str(uuid.uuid4())
+#     jobs[job_id] = {
+#         "status": "running",
+#         "stageIndex": 0,
+#         "startedAt": time.time(),
+#         "bounds": request.bounds.dict(),
+#     }
+#     return {"jobId": job_id}
+
 @app.post("/simulate")
-def start_simulation(request: SimulateRequest):
+def start_simulation(
+    request: SimulateRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user)
+):
+    
     job_id = str(uuid.uuid4())
     jobs[job_id] = {
         "status": "running",
         "stageIndex": 0,
         "startedAt": time.time(),
-        "bounds": request.bounds.dict(),
+        "bounds": bounds,
+        "network": None,
+        "networkDoneAt": None,
+        "error": None,
+        "user_id": current_user.id
     }
     return {"jobId": job_id}
 
 
 @app.get("/status/{job_id}")
-def get_status(job_id: str):
+def get_status(
+    job_id: str,
+    current_user: User = Depends(get_current_user
+)):
+    
     job = jobs.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")

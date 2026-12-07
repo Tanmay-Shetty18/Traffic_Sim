@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 const STEPS = [
   {
@@ -31,6 +32,16 @@ return (
         <span className="app-header__title">Traffic-Sim</span>
       </div>
     </header>
+
+  <div className="landing-auth-links">
+    <Link to="/login" className="landing-login-btn">
+      Login
+    </Link>
+
+    <Link to="/register" className="landing-register-btn">
+      Create Account
+    </Link>
+  </div>
 
     <section className="landing-hero">
       <h1 className="landing-hero__title">
