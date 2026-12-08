@@ -10,8 +10,15 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from network_builder import NetworkBuildError, build_network, validate_bounds
+from database import Base, engine
+from auth import router as auth_router
+import models
 
 app = FastAPI(title="Traffic-Sim Backend")
+
+Base.metadata.create_all(bind=engine)
+
+app.include_router(auth_router)
 
 app.add_middleware(
     CORSMiddleware,

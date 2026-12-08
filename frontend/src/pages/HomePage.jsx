@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AreaSelectMap from '../components/AreaSelectMap';
 import { startSimulation } from '../api/clients';
+import { useAuth } from '../context/AuthContext';
 
 export default function HomePage() {
   const [bounds, setBounds] = useState(null);
@@ -22,7 +23,9 @@ export default function HomePage() {
       setStarting(false);
     }
   };
-  
+
+  const { user, logout } = useAuth();
+
   return (
     <div>
       <header className="app-header">
@@ -31,6 +34,18 @@ export default function HomePage() {
           <span className="app-header__title">Traffic-Sim</span>
         </div>
         <span className="app-header__tagline">India-calibrated road network simulation</span>
+        <div>
+          <span>Welcome, {user?.full_name}  </span>
+
+            <button style={{ backgroundColor: 'red', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer' }}
+              onClick={() => {
+                logout();
+                navigate('/');
+              }}
+            >
+              Logout
+            </button>
+        </div>
       </header>
 
       <div className="map-shell">
