@@ -5,13 +5,24 @@ import { startSimulation } from '../api/clients';
 
 export default function HomePage() {
   const [bounds, setBounds] = useState(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState(null);
   const navigate = useNavigate();
 
   const handleStart = async () => {
-    const { data } = await startSimulation(bounds);
-    navigate(`/simulation/${data.jobId}`);
+    setStartError(null);
+    setStarting(true);
+    try {
+      const { data } = await startSimulation(bounds);
+      navigate(`/simulation/${data.jobId}`);
+    } catch (err) {
+      setStartError(
+        err.response?.data?.detail || 'Could not start the simulation. Is the backend running?'
+      );
+      setStarting(false);
+    }
   };
-
+  
   return (
     <div>
       <header className="app-header">
@@ -33,9 +44,12 @@ export default function HomePage() {
           </p>
         )}
 
-        <button className="start-btn" disabled={!bounds} onClick={handleStart}>
-          Start Simulation
+        <button className="start-btn" disabled={!bounds || starting} onClick={handleStart}>
+          {starting ? 'Starting...' : 'Start Simulation'}
         </button>
+         {startError && (
+          <p style={{ color: 'red', fontSize: 14, marginTop: 8 }}>{startError}</p>
+        )}
       </div>
     </div>
   );

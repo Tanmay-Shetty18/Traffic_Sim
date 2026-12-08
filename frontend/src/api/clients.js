@@ -20,3 +20,5 @@ export const downloadReport = (jobId) =>
   api.get(`/report/${jobId}`, { responseType: 'blob' });
 
 export default api;
+
+export const getNetworkGeoJson = (jobId) => api.get(`/network/${jobId}`);

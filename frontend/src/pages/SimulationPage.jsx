@@ -18,9 +18,22 @@ export default function SimulationPage() {
   return (
     <div>
       {isDemo && (
-        <div className="demo-banner">Demo mode — showing sample simulation data</div>
+        <div className="demo-banner">Demo mode - showing sample simulation data</div>
       )}
-      <PlaybackMap trips={result.trips} />
+
+      {!isDemo && result.network && (
+        <p style={{ padding: '10px', margin: 0, color: 'var(--text-muted)', fontSize: 14 }}>
+          Network built: {result.network.edges} road segments, {result.network.junctions} junctions
+          {result.network.largestShare != null &&
+            `, ${Math.round(result.network.largestShare * 100)}% of roads form one connected network`}.
+        </p>
+      )}
+
+      <PlaybackMap
+        trips={result.trips}
+        bounds={result.bounds}
+        jobId={isDemo ? null : jobId}
+      />
       <StatsDashboard
         speedOverTime={result.speedOverTime}
         vehicleMix={result.vehicleMix}

@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
@@ -69,6 +70,51 @@ def network_stats(net_file: Path) -> dict:
     return {"edges": edges, "junctions": junctions}
 
 
+def export_geojson(net_file: Path, out_file: Path) -> dict:
+    """Write the roads as GeoJSON (lon/lat) and report how connected the network is."""
+    import sumolib
+
+    net = sumolib.net.readNet(str(net_file))
+    features = []
+    adj = {}
+    for e in net.getEdges():
+        eid = e.getID()
+        adj.setdefault(eid, set())
+        for o in e.getOutgoing():
+            adj[eid].add(o.getID())
+            adj.setdefault(o.getID(), set()).add(eid)
+        coords = [list(net.convertXY2LonLat(x, y)) for x, y in e.getShape()]
+        features.append({
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": coords},
+            "properties": {
+                "id": eid,
+                "name": e.getName() if hasattr(e, "getName") else "",
+                "lanes": e.getLaneNumber(),
+                "speedKmh": round(e.getSpeed() * 3.6),
+            },
+        })
+    out_file.write_text(json.dumps({"type": "FeatureCollection", "features": features}))
+
+    # connectivity: group edges that are linked to each other
+    seen, sizes = set(), []
+    for start in adj:
+        if start in seen:
+            continue
+        seen.add(start)
+        stack, n = [start], 0
+        while stack:
+            cur = stack.pop()
+            n += 1
+            for nxt in adj[cur]:
+                if nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+        sizes.append(n)
+    total = sum(sizes) or 1
+    return {"components": len(sizes), "largestShare": round(max(sizes, default=0) / total, 3)}
+
+
 def build_network(job_id: str, b: dict, on_stage=lambda i: None) -> dict:
     job_dir = DATA_DIR / job_id
     job_dir.mkdir(parents=True, exist_ok=True)
@@ -84,4 +130,12 @@ def build_network(job_id: str, b: dict, on_stage=lambda i: None) -> dict:
     stats = network_stats(net_file)
     if stats["edges"] == 0:
         raise NetworkBuildError("No roads were found in this area.")
-    return {"netFile": str(net_file), **stats}
+
+    extra = {}
+    try:
+        geojson_file = job_dir / "net.geojson"
+        extra = export_geojson(net_file, geojson_file)
+        extra["geojsonFile"] = str(geojson_file)
+    except Exception as e:
+        print("geojson export failed:", repr(e))  # not fatal, the network itself is fine
+    return {"netFile": str(net_file), **stats, **extra}

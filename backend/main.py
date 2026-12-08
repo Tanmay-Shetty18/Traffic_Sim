@@ -1,10 +1,14 @@
 import time
 import uuid
+from functools import lru_cache
+from pathlib import Path
+
+import requests
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
-import requests
-from functools import lru_cache
+
 from network_builder import NetworkBuildError, build_network, validate_bounds
 
 app = FastAPI(title="Traffic-Sim Backend")
@@ -20,15 +24,15 @@ app.add_middleware(
 )
 
 
+@app.get("/")
+def root():
+    return {"message": "Traffic-Sim backend is running. See /docs for the API."}
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
 
-
-# --- Request/response shapes ---
-# Pydantic models like this do two things: validate incoming data
-# (reject bad requests automatically) and show up in /docs so the
-# API is self-documenting.
 
 class Bounds(BaseModel):
     north: float
@@ -41,10 +45,10 @@ class SimulateRequest(BaseModel):
     bounds: Bounds
 
 
-# In-memory "database" for now — a plain dict. Fine for development;
-# this disappears every time the server restarts. Real persistence
-# (PostgreSQL, per your doc) comes later.
+# In-memory job store. Lost on restart; real persistence comes in Stage 5.
 jobs = {}
+
+
 def run_job(job_id: str):
     """Runs in the background: builds the real SUMO network."""
     job = jobs[job_id]
@@ -63,9 +67,10 @@ def run_job(job_id: str):
         job["status"] = "failed"
         job["error"] = "Something went wrong while building the network."
 
+
 @app.post("/simulate")
 def start_simulation(request: SimulateRequest, background_tasks: BackgroundTasks):
-    bounds = request.bounds.dict()
+    bounds = request.bounds.model_dump()
     try:
         validate_bounds(bounds)
     except NetworkBuildError as e:
@@ -84,16 +89,21 @@ def start_simulation(request: SimulateRequest, background_tasks: BackgroundTasks
     background_tasks.add_task(run_job, job_id)
     return {"jobId": job_id}
 
+def make_mock_trips(b: dict):
+    """Placeholder trips placed inside the selected area, until real SUMO vehicles exist."""
+    def pt(fx, fy):
+        return [b["west"] + (b["east"] - b["west"]) * fx, b["south"] + (b["north"] - b["south"]) * fy]
 
+    return [
+        {"path": [pt(0.2, 0.2), pt(0.5, 0.5), pt(0.8, 0.8)], "timestamps": [0, 10, 20], "vehicleType": "car"},
+        {"path": [pt(0.2, 0.8), pt(0.5, 0.5), pt(0.8, 0.2)], "timestamps": [0, 5, 15], "vehicleType": "twoWheeler"},
+    ]
 @app.get("/status/{job_id}")
 def get_status(job_id: str):
     job = jobs.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    # Fake progress: advance one stage every 2 seconds since start,
-    # so your frontend's JobStatus polling has something real to show
-    # instead of jumping straight to "complete."
     if job["status"] == "failed":
         return {"status": "failed", "stageIndex": job["stageIndex"], "error": job["error"]}
 
@@ -111,22 +121,17 @@ def get_status(job_id: str):
     response = {
         "status": job["status"],
         "stageIndex": stage_index,
-        "network": {"edges": job["network"]["edges"], "junctions": job["network"]["junctions"]},
+        "network": {
+            "edges": job["network"]["edges"],
+            "junctions": job["network"]["junctions"],
+            "components": job["network"].get("components"),
+            "largestShare": job["network"].get("largestShare"),
+        },
     }
 
     if job["status"] == "complete":
-        response["trips"] = [
-            {
-                "path": [[72.877, 19.076], [72.879, 19.078], [72.881, 19.080]],
-                "timestamps": [0, 10, 20],
-                "vehicleType": "car",
-            },
-            {
-                "path": [[72.876, 19.075], [72.878, 19.077], [72.880, 19.079]],
-                "timestamps": [0, 5, 15],
-                "vehicleType": "twoWheeler",
-            },
-        ]
+        response["bounds"] = job["bounds"]
+        response["trips"] = make_mock_trips(job["bounds"])
         response["speedOverTime"] = [
             {"time": 0, "avgSpeed": 24},
             {"time": 10, "avgSpeed": 21},
@@ -139,6 +144,17 @@ def get_status(job_id: str):
         response["validation"] = {"mape": 8.4, "geh": 3.1}
 
     return response
+
+
+@app.get("/network/{job_id}")
+def get_network(job_id: str):
+    job = jobs.get(job_id)
+    if not job or not job["network"] or not job["network"].get("geojsonFile"):
+        raise HTTPException(status_code=404, detail="Network not available")
+    path = Path(job["network"]["geojsonFile"])
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Network not available")
+    return FileResponse(path, media_type="application/geo+json")
 
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
